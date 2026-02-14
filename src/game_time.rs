@@ -32,6 +32,8 @@ impl GameTime {
     }
 }
 
+// game_time runs the risk of getting muddled when more than one instance of the game is running at a time.
+
 pub fn get_game_time_from_file() -> GameTime {
     let game_time_string = read_to_string("./save_data/game_time.txt").expect("could not read from ./save_data/game_time");
     let game_time_string_lines = game_time_string.lines();

@@ -1,0 +1,3 @@
+circle
+rhombus_ship
+triangle

@@ -1,0 +1,3 @@
+name=triangle.txt
+points=86
+owned=false

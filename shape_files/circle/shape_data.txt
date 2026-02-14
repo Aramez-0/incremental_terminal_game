@@ -1,0 +1,3 @@
+name=circle.txt
+points=16
+owned=true

@@ -1,0 +1,3 @@
+name=rhombus_ship.txt
+points=68
+owned=false

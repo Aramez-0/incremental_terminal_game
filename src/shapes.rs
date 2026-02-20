@@ -1,16 +1,15 @@
-use std::fs::read_to_string;
+use crate::get_set_vars;
 
 use crate::BoardItem;
 use crate::BoardVars;
 
 pub fn get_owned_shapes_directories() -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
-    let shape_directories = read_to_string("./shape_files/shape_directories.txt").expect("./shape_files/shapes_directories.txt");
+    let shape_directories = get_set_vars::get_shape_directories_from_file();
     for directory in shape_directories.lines() {
         if directory.trim() == "" {continue}
         let shape_data_path = format!("./shape_files/{}/shape_data.txt", directory);
-        let shape_data_expect_msg = format!("./shape_files/{}/shape_data.txt", directory);
-        let shape_data = read_to_string(shape_data_path).expect(&shape_data_expect_msg);
+        let shape_data = get_set_vars::get_from_file(shape_data_path.as_str());
         for line in shape_data.lines() {
             let trimmed_line = line.trim();
             if trimmed_line == "" {continue}
@@ -25,14 +24,13 @@ pub fn get_owned_shapes_directories() -> Vec<String> {
     names
 }
 
-pub fn get_unowned_shapes_directory_name_points() -> Vec<(String, String, i32)> {
-    let mut names: Vec<(String, String, i32)> = Vec::new();
-    let shape_directories = read_to_string("./shape_files/shape_directories.txt").expect("./shape_files/shapes_directories.txt");
+pub fn get_unowned_shapes_directory_name_points() -> Vec<(String, String, u32)> {
+    let mut names: Vec<(String, String, u32)> = Vec::new();
+    let shape_directories = get_set_vars::get_shape_directories_from_file();
     for directory in shape_directories.lines() {
         if directory.trim() == "" {continue}
         let shape_data_path = format!("./shape_files/{}/shape_data.txt", directory);
-        let shape_data_expect_msg = format!("./shape_files/{}/shape_data.txt", directory);
-        let shape_data = read_to_string(shape_data_path).expect(&shape_data_expect_msg);
+        let shape_data = get_set_vars::get_from_file(shape_data_path.as_str());
         let mut shape_name = "";
         let mut shape_points = 0;
         for line in shape_data.lines() {
@@ -42,7 +40,7 @@ pub fn get_unowned_shapes_directory_name_points() -> Vec<(String, String, i32)> 
             let (key, value) = (split_trimmed_line[0], split_trimmed_line[1]);
             match key {
                 "name" => {shape_name = value;}
-                "points" => {shape_points = value.parse::<i32>().unwrap()}
+                "points" => {shape_points = value.parse::<u32>().unwrap()}
                 "owned" => {if value == "false" {names.push((String::from(directory), String::from(shape_name), shape_points))}}
                 _ => {}
             }
@@ -51,11 +49,13 @@ pub fn get_unowned_shapes_directory_name_points() -> Vec<(String, String, i32)> 
     names
 }
 
-fn get_shape_character_pos(file_path: String) -> Vec<(char, (i32, i32))>{
-    let mut character_pos: Vec<(char, (i32, i32))> = Vec::new(); 
-    let mut y = 0;
-    for line in read_to_string(file_path).expect("get_shape_character_pos").lines() {
-        let mut x = 0;
+fn get_shape_character_pos(file_path: String) -> (Vec<(char, (u32, u32))>, u32, u32){
+    let mut character_pos: Vec<(char, (u32, u32))> = Vec::new(); 
+    let mut y: u32 = 0;
+    let mut x: u32 = 0;
+    let shape = get_set_vars::get_from_file(file_path.as_str());
+    for line in shape.lines() {
+        x = 0;
         for character in line.chars() {
             if character != '#' {
                 character_pos.push((character, (y, x)));
@@ -64,15 +64,14 @@ fn get_shape_character_pos(file_path: String) -> Vec<(char, (i32, i32))>{
         }
         y += 1;
     }
-    character_pos
+    (character_pos, y, x)
 }
 
 pub fn new_shape(shape_directory: String) -> Shape {
-    let file_path = format!("./shape_files/{}/shape_data.txt", shape_directory);
-    let shape_data_expect = format!("./shape_files/{}/shape_data.txt", shape_directory);
-    let shape_data = read_to_string(file_path).expect(&shape_data_expect);
+    let shape_data_path = format!("./shape_files/{}/shape_data.txt", shape_directory);
+    let shape_data = get_set_vars::get_from_file(shape_data_path.as_str());
     let mut name = String::new();
-    let mut point_payout: i32 = 0;
+    let mut point_payout: u32 = 0;
     for line in shape_data.lines() {
         let trimmed_line = line.trim();
         if trimmed_line == "" {continue}
@@ -81,22 +80,24 @@ pub fn new_shape(shape_directory: String) -> Shape {
         match key {
             "name" => {name = value.to_string();}
             "points" => {
-                point_payout = value.parse::<i32>().unwrap();
+                point_payout = value.parse::<u32>().unwrap();
                 break;
             }
             _ => {}
         }
     }
     let path_to_shape_file = format!("./shape_files/{}/{}", shape_directory, name);
-    let item_vars = get_shape_character_pos(path_to_shape_file);
-    Shape::new(name, item_vars, point_payout)
+    let shape_positions = get_shape_character_pos(path_to_shape_file);
+    Shape::new(name, shape_positions.0, point_payout, shape_positions.1, shape_positions.2)
 }
 
 pub struct Shape {
     pub item_number: usize,
-    pub item_vars: Vec<(char, (i32, i32))>,
-    pub point_payout: i32,
+    pub item_vars: Vec<(char, (u32, u32))>,
+    pub point_payout: u32,
     pub name: String,
+    pub length: u32,
+    pub width: u32,
 }
 
 impl Shape {
@@ -115,12 +116,14 @@ impl Shape {
         }
     }
 
-    pub fn new(name: String, item_vars: Vec<(char, (i32, i32))>, point_payout: i32) -> Shape {
+    pub fn new(name: String, item_vars: Vec<(char, (u32, u32))>, point_payout: u32, length: u32, width: u32) -> Shape {
         Shape {
             name,
             item_vars,
             point_payout,
             item_number: 0,
+            length,
+            width,
         }
     }
 }
